@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Email Verified - Dating Connect</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .success-container {
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            max-width: 500px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .checkmark {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: #4CAF50;
+            margin: 0 auto 20px;
+            position: relative;
+            animation: scale 0.5s ease-in-out;
+        }
+
+        .checkmark::after {
+            content: '';
+            position: absolute;
+            left: 25px;
+            top: 15px;
+            width: 25px;
+            height: 40px;
+            border: solid white;
+            border-width: 0 5px 5px 0;
+            transform: rotate(45deg);
+        }
+
+        @keyframes scale {
+            0% { transform: scale(0); }
+            50% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 28px;
+        }
+
+        .message {
+            color: #666;
+            font-size: 18px;
+            margin-bottom: 30px;
+            line-height: 1.5;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .loading {
+            display: none;
+            margin-top: 20px;
+        }
+
+        .loading-spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .error-message {
+            color: #d63031;
+            background: #fff5f5;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border: 1px solid #ffcccc;
+        }
+
+        @media (max-width: 480px) {
+            .success-container {
+                padding: 30px 20px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .message {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="success-container">
+        <div class="checkmark"></div>
+        <h1>Email Verified Successfully!</h1>
+        <p class="message">
+            Thank you for verifying your email address. Your account has been activated and you can now enjoy all features of Dating Connect.
+        </p>
+        
+        <button id="continueBtn" class="btn">
+            <i class="fas fa-arrow-right"></i>
+            Continue to Dashboard
+        </button>
+
+        <div id="loading" class="loading">
+            <div class="loading-spinner"></div>
+            <p>Redirecting you to the dashboard...</p>
+        </div>
+
+        <div id="errorMessage" class="error-message" style="display: none;">
+            <i class="fas fa-exclamation-circle"></i>
+            <span id="errorText"></span>
+        </div>
+    </div>
+
+    <!-- Include Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        // Firebase configuration
+        apiKey: "AIzaSyAs4aNOMhcROcPFTAFHKKRYxBukg0rEHH0",
+  authDomain: "hm-blockchain.firebaseapp.com",
+  projectId: "hm-blockchain",
+  storageBucket: "hm-blockchain.firebasestorage.app",
+  messagingSenderId: "419063798189",
+  appId: "1:419063798189:web:9d0dc1096f39334d93e924"
+};
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+
+        async function handleEmailVerification() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const actionCode = urlParams.get('oobCode');
+            const mode = urlParams.get('mode');
+
+            if (mode !== 'verifyEmail' || !actionCode) {
+                showError('Invalid verification link.');
+                return;
+            }
+
+            try {
+                // Apply the verification code
+                await firebase.auth().applyActionCode(actionCode);
+                
+                // Get current user
+                const user = firebase.auth().currentUser;
+                
+                if (user) {
+                    // Reload user to get updated emailVerified status
+                    await user.reload();
+                    
+                    // Update user document in Firestore
+                    await firebase.firestore().collection('users').doc(user.uid).update({
+                        emailVerified: true,
+                        accountDisabled: false,
+                        verifiedAt: firebase.firestore.FieldValue.serverTimestamp()
+                    });
+                }
+
+                // Enable continue button
+                document.getElementById('continueBtn').addEventListener('click', redirectToDashboard);
+                
+            } catch (error) {
+                console.error('Error verifying email:', error);
+                showError('This verification link is invalid or has expired.');
+            }
+        }
+
+        function redirectToDashboard() {
+            document.getElementById('continueBtn').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            
+            setTimeout(() => {
+                window.location.href = 'dashboard.html';
+            }, 2000);
+        }
+
+        function showError(message) {
+            document.querySelector('h1').textContent = 'Verification Failed';
+            document.querySelector('.message').textContent = 'There was a problem verifying your email address.';
+            document.querySelector('.checkmark').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'block';
+            document.getElementById('errorText').textContent = message;
+            document.getElementById('continueBtn').innerHTML = '<i class="fas fa-home"></i> Go to Homepage';
+            document.getElementById('continueBtn').onclick = () => window.location.href = 'index.html';
+        }
+
+        // Initialize verification when page loads
+        document.addEventListener('DOMContentLoaded', handleEmailVerification);
+    </script>
+</body>
+</html>
